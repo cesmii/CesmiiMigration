@@ -94,7 +94,8 @@
           <propb>#000000</propb>
           <member>
             <box>
-              <text>Education</text>
+              <text>Education
+#https://43818189.hs-sites.com/course-catalog</text>
               <propa>#cc9ef2</propa>
               <propb>#000000</propb>
               <propc>Lato</propc>
