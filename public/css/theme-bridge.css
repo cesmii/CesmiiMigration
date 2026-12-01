@@ -101,34 +101,6 @@ html, body {
   font-size: 0.77rem;
 }
 
-.top-bar-social {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-/* Same treatment as the footer icons (outlined squares, 8px corners, deeper blue
-   fill on hover), sized to 28px so they sit level with the top-bar buttons
-   (Jillian, Nov 25). */
-.top-bar-social a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: var(--cesmii-radius-sm);
-  color: var(--color-white);
-  transition: background var(--transition), border-color var(--transition);
-}
-
-.top-bar-social a:hover {
-  background: var(--cesmii-blue-hover);
-  border-color: var(--cesmii-blue-hover);
-  color: var(--color-white);
-}
-
 /* Solid button: white fill, Deeper Blue 15px label, Deeper Blue fill on hover. Regular weight
    and a 1px border: the top bar is small, and 600/2px read as too heavy there.
    Scoped to the header (which includes the mobile menu) so it outranks the
@@ -396,32 +368,9 @@ html, body {
   color: var(--cesmii-blue-dark);
 }
 
-/* Any arrow inside an item (an .link-arrow span or an svg) slides 4px right. */
-.dropdown-menu a .link-arrow,
-.dropdown-menu a svg {
-  display: inline-block;
-  margin-left: 0.35rem;
-  transition: transform .15s ease;
-}
-
-.dropdown-menu a:hover .link-arrow,
-.dropdown-menu a:focus-visible .link-arrow,
-.dropdown-menu a:hover svg,
-.dropdown-menu a:focus-visible svg {
-  transform: translateX(4px);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .dropdown-menu a,
-  .dropdown-menu a .link-arrow,
-  .dropdown-menu a svg {
+  .dropdown-menu a {
     transition: none;
-  }
-  .dropdown-menu a:hover .link-arrow,
-  .dropdown-menu a:focus-visible .link-arrow,
-  .dropdown-menu a:hover svg,
-  .dropdown-menu a:focus-visible svg {
-    transform: none;
   }
 }
 
