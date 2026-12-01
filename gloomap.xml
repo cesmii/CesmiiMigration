@@ -231,15 +231,6 @@ Credentials</text>
                   <member/>
                 </box>
                 <box>
-                  <text>Interoperability Forum
-#https://43818189.hs-sites.com/interoperability-forum</text>
-                  <propa>#cc9ef2</propa>
-                  <propb>#000000</propb>
-                  <propc>Lato</propc>
-                  <propd>100%</propd>
-                  <member/>
-                </box>
-                <box>
                   <text>Resources
 #http://43818189.hs-sites.com/technology-resources</text>
                   <propa>#cc9ef2</propa>
@@ -335,6 +326,13 @@ Credentials</text>
             <box>
               <text>Videos</text>
               <propa>#7dbfe3</propa>
+              <propb>#000000</propb>
+              <member/>
+            </box>
+            <box>
+              <text>Interoperability Forum
+#https://go.cesmii.org/the-interoperability-forum</text>
+              <propa>#cc9ef2</propa>
               <propb>#000000</propb>
               <member/>
             </box>
