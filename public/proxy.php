@@ -15,7 +15,7 @@ if (__FILE__ === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
     exit;
 }
 
-const HS_ALLOWED_HOSTS        = ['43818189.hs-sites.com', 'membershiphub.cesmii.org', 'connect.cesmii.org'];
+const HS_ALLOWED_HOSTS        = ['43818189.hs-sites.com', 'membershiphub.cesmii.org', 'connect.cesmii.org', 'go.cesmii.org'];
 const HS_ALLOWED_SCRIPT_HOSTS = [               // non-HubSpot script hosts to allow through
     'unpkg.com',
     'www.buzzsprout.com',                        // Buzzsprout player embeds (script that adds the player iframe)

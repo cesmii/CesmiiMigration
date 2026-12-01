@@ -77,7 +77,7 @@ const HS_SITE_ORIGIN = 'https://43818189.hs-sites.com';
 // Other HubSpot hosts whose menu pages also get a path-map entry. Their root-relative
 // links (e.g. "View all" -> /certified-smart-manufacturing-roadmap-professionals on
 // the SM Roadmapping page) then 301 to the page's place in our nav (dynamic.php).
-const HS_EXTRA_ORIGINS = ['https://connect.cesmii.org'];
+const HS_EXTRA_ORIGINS = ['https://connect.cesmii.org', 'https://go.cesmii.org'];
 
 // Build { hubspotPath: localPath } from every gloomap entry that links a page on
 // the HubSpot site, e.g. '/meet-the-team' => '/about/team'. proxy.php uses it to
