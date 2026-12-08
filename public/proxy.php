@@ -192,6 +192,9 @@ function _hs_extract(string $html, string $source_url): string {
         $css_parts[] = $node->textContent;
     }
 
+    // Blog posts: show the post's featured image at the top of the right sidebar.
+    _hs_inject_featured_image($dom, $xpath);
+
     // Strip chrome and non-content elements (scripts handled separately below).
     foreach (['style', 'link', 'noscript', 'header', 'footer', 'nav'] as $tag) {
         foreach (iterator_to_array($xpath->query("//{$tag}")) as $node) {
@@ -313,6 +316,85 @@ function _hs_extract(string $html, string $source_url): string {
 
     $content = $scoped_css . _hs_rewrite_urls(trim($fragment), $source_url);
     return $content;
+}
+
+/**
+ * Blog posts: fill the template's empty Feature_Image sidebar slot with the post's
+ * featured image, linked to the post's "learn more" destination.
+ *
+ * HubSpot exposes the featured image as og:image in <head>. The link target is the
+ * post's own call-to-action button (.press-btn: "Read the Full Article", "Watch the
+ * Episode", etc.), so the image always points where the post already sends readers.
+ * With no button, the image shows without a link.
+ *
+ * Skipped when: the page is not a blog post, there is no og:image, the slot already
+ * has content (e.g. the module gets fixed in HubSpot), or the same image already
+ * appears in the post body. This is a stand-in for wiring the Feature_Image module to
+ * the post's featured image in the HubSpot template; it becomes a no-op once that's done.
+ */
+function _hs_inject_featured_image(DOMDocument $dom, DOMXPath $xpath): void {
+    $slot = $xpath->query('//*[@id="hs_cos_wrapper_Feature_Image"]')->item(0);
+    if (!$slot || !$xpath->query('//*[@id="hs_cos_wrapper_post_body"]')->item(0)) return;
+    if (trim($slot->textContent) !== '' || $xpath->query('.//img', $slot)->length) return;
+
+    $img_url = '';
+    foreach (['//meta[@property="og:image"]', '//meta[@name="twitter:image"]'] as $q) {
+        $m = $xpath->query($q)->item(0);
+        if ($m && trim($m->getAttribute('content')) !== '') { $img_url = trim($m->getAttribute('content')); break; }
+    }
+    if ($img_url === '') return;
+
+    // Don't show the image twice if the author already placed it in the post body.
+    $file = strtolower(rawurldecode(basename(parse_url($img_url, PHP_URL_PATH) ?: '')));
+    if ($file !== '') {
+        foreach ($xpath->query('//*[@id="hs_cos_wrapper_post_body"]//img') as $img) {
+            $src = strtolower(rawurldecode(basename(parse_url($img->getAttribute('src'), PHP_URL_PATH) ?: '')));
+            if ($src === $file) return;
+        }
+    }
+
+    $alt = '';
+    $m = $xpath->query('//meta[@property="og:image:alt"]')->item(0);
+    if ($m) $alt = trim($m->getAttribute('content'));
+    if ($alt === '') {
+        $t = $xpath->query('//*[@id="hs_cos_wrapper_name"]')->item(0);
+        $alt = $t ? trim($t->textContent) : '';
+    }
+
+    $btn  = $xpath->query('//*[@id="hs_cos_wrapper_post_body"]/following::a[contains(concat(" ", normalize-space(@class), " "), " press-btn ")][@href]')->item(0)
+         ?? $xpath->query('//a[contains(concat(" ", normalize-space(@class), " "), " press-btn ")][@href]')->item(0);
+    $href = $btn ? trim($btn->getAttribute('href')) : '';
+    if ($href === '' || $href === '#') $href = '';
+    $external = $href !== '' && preg_match('~^(https?:)?//~i', $href);
+
+    $figure = $dom->createElement('div');
+    $figure->setAttribute('class', 'post-featured-image');
+
+    $img = $dom->createElement('img');
+    $img->setAttribute('src', $img_url);
+    $img->setAttribute('alt', $alt);
+    $img->setAttribute('loading', 'lazy');
+
+    if ($href !== '') {
+        $a = $dom->createElement('a');
+        $a->setAttribute('class', 'post-featured-image__link');
+        $a->setAttribute('href', $href);
+        if ($external) { $a->setAttribute('target', '_blank'); $a->setAttribute('rel', 'noopener'); }
+        $a->appendChild($img);
+        $figure->appendChild($a);
+
+        $more = $dom->createElement('a');
+        $more->setAttribute('class', 'post-featured-image__more');
+        $more->setAttribute('href', $href);
+        if ($external) { $more->setAttribute('target', '_blank'); $more->setAttribute('rel', 'noopener'); }
+        $more->appendChild($dom->createTextNode('Learn more'));
+        $figure->appendChild($more);
+    } else {
+        $figure->appendChild($img);
+    }
+
+    while ($slot->firstChild) $slot->removeChild($slot->firstChild);
+    $slot->appendChild($figure);
 }
 
 /**

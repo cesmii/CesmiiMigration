@@ -869,3 +869,39 @@ html, body {
     padding: 0 1rem;
   }
 }
+
+/* Blog post featured image in the right sidebar (injected by proxy.php,
+   _hs_inject_featured_image). The image links to the post's "learn more" URL. */
+.content-proxy .post-featured-image {
+  margin: 0 0 32px;
+}
+.content-proxy .post-featured-image__link {
+  display: block;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e2e4e8;
+  transition: box-shadow .2s ease, transform .2s ease;
+}
+.content-proxy .post-featured-image__link:hover {
+  box-shadow: 0 6px 20px rgba(35, 31, 32, .12);
+  transform: translateY(-2px);
+}
+.content-proxy .post-featured-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.content-proxy--blog-post a.post-featured-image__more {
+  display: inline-block;
+  margin-top: 12px;
+  font-weight: 600;
+  text-decoration: none !important;
+}
+.content-proxy--blog-post a.post-featured-image__more::after {
+  content: " \2192";
+}
+.content-proxy--blog-post a.post-featured-image__more:hover {
+  text-decoration: underline !important;
+}
