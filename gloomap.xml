@@ -59,7 +59,26 @@
               <propb>#000000</propb>
               <propc>Lato</propc>
               <propd>100%</propd>
-              <member/>
+              <member>
+                <box>
+                  <text>Privacy Policy and Terms of Use
+#https://43818189.hs-sites.com/privacy-policy-terms-of-use</text>
+                  <propa>#ffffff</propa>
+                  <propb>#000000</propb>
+                  <propc>Lato</propc>
+                  <propd>100%</propd>
+                  <member/>
+                </box>
+                <box>
+                  <text>Intellectual Property Information
+#https://43818189.hs-sites.com/ip-information</text>
+                  <propa>#ffffff</propa>
+                  <propb>#000000</propb>
+                  <propc>Lato</propc>
+                  <propd>100%</propd>
+                  <member/>
+                </box>
+              </member>
             </box>
           </member>
         </box>
