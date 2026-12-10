@@ -127,10 +127,11 @@ function initDropdowns() {
 function initHubSpotLinkRewrite() {
   var HS_HOST = '43818189.hs-sites.com';
 
-  // Files (PDFs, images, downloads) live on HubSpot's file server and must keep
-  // their HubSpot URL; only pages have a local equivalent. Same rule as proxy.php.
+  // Files (PDFs, images, downloads) and HubSpot's own paths (CTA redirects) live on
+  // HubSpot and must keep their HubSpot URL; only pages have a local equivalent.
+  // Same rule as HS_UPSTREAM_PATHS in proxy.php.
   function isFile(url) {
-    return /^\/(hubfs|hs-fs)\//.test(url.pathname) || /\.[a-z0-9]{2,5}$/i.test(url.pathname);
+    return /^\/(hubfs|hs-fs|hs|cs\/c)\//.test(url.pathname) || /\.[a-z0-9]{2,5}$/i.test(url.pathname);
   }
 
   function rewriteLinks(root) {

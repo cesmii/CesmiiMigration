@@ -32,6 +32,12 @@ const HS_ALLOWED_IFRAME_HOSTS = [
 const HS_NO_REWRITE           = [
     'https://membershiphub.cesmii.org/welcome',
 ];
+// Hosts that are this site under another name. Links to them in HubSpot content
+// become local paths (the "Become a Member" bars hard-code the staging address).
+const HS_SITE_ALIASES = ['migration.cesmii.net'];
+// Paths HubSpot serves itself on every one of its hosts (CTA redirects, file
+// manager, resized images). Links to them always go to HubSpot, never our server.
+const HS_UPSTREAM_PATHS = ['/hs/', '/hs-fs/', '/hubfs/', '/cs/c/'];
 // HubSpot paths that don't match the local nav hierarchy. Most of this map is now
 // generated from gloomap.xml at build time (out/hs-path-map.php); see hs_path_map().
 // Entries here are manual overrides and win over the generated ones. Unlike the
@@ -489,69 +495,29 @@ function _hs_rewrite_urls(string $html, string $source_url): string {
         $html
     );
 
-    // First: rewrite absolute and protocol-relative HubSpot links to local relative paths
-    // (skip URLs in HS_NO_REWRITE)
+    // Point every link at the right place in one pass (see _hs_link_target()):
+    // HubSpot pages in our menu or a dynamic section become local paths, other pages
+    // on the HubSpot hosts and HubSpot assets stay (or become) absolute links.
+    $rewrite = function (string $attr, string $url, string $q) use ($parts) {
+        $to = _hs_link_target($url, $parts['host']);
+        return $attr . $q . ($to ?? $url) . $q;
+    };
     $html = preg_replace_callback(
-        '/href="((?:https?:)?\/\/' . preg_quote($parts['host'], '/') . ')(\/[^"]*)"/i',
-        function ($m) {
-            $full = preg_replace('/^\/\//', 'https://', $m[1]) . $m[2];
-            $fullNoQs = strtok($full, '?');
-            $pathNoQs = strtok($m[2], '?');
-            foreach (HS_NO_REWRITE as $skip) {
-                if ($fullNoQs === $skip || str_starts_with($fullNoQs, $skip . '/')) return $m[0];
-                if ($pathNoQs === $skip || str_starts_with($pathNoQs, $skip . '/')) return $m[0];
-            }
-            return 'href="' . $m[2] . '"';
-        },
+        '/(href=)"((?:https?:)?\/\/[^"]*|\/[^"]*)"/i',
+        fn($m) => $rewrite($m[1], $m[2], '"'),
+        $html
+    );
+    // ...and onclick location.href URLs (e.g. blog filter buttons)
+    $html = preg_replace_callback(
+        "/(location\\.href=)'((?:https?:)?\\/\\/[^']*|\\/[^']*)'/i",
+        fn($m) => $rewrite($m[1], $m[2], "'"),
         $html
     );
 
-    // Rewrite onclick location.href URLs (e.g. blog filter buttons)
-    $html = preg_replace_callback(
-        '/location\.href=\'((?:https?:)?\/\/' . preg_quote($parts['host'], '/') . ')(\/[^\']*)\'/i',
-        function ($m) {
-            $full = preg_replace('/^\/\//', 'https://', $m[1]) . $m[2];
-            $fullNoQs = strtok($full, '?');
-            $pathNoQs = strtok($m[2], '?');
-            foreach (HS_NO_REWRITE as $skip) {
-                if ($fullNoQs === $skip || str_starts_with($fullNoQs, $skip . '/')) return $m[0];
-                if ($pathNoQs === $skip || str_starts_with($pathNoQs, $skip . '/')) return $m[0];
-            }
-            return "location.href='" . $m[2] . "'";
-        },
-        $html
-    );
-
-
-    // Remap HubSpot paths to their local nav-hierarchy equivalents
-    // (e.g. /meet-the-team → /about/team). Only for content from the main HubSpot
-    // site: a root-relative link on membershiphub or connect.cesmii.org is a page on
-    // that host, not on the HubSpot site.
-    if (($parts['host'] ?? '') === HS_ALLOWED_HOSTS[0]) {
-        $html = preg_replace_callback(
-            '/href="(\/[^"#?]*)([^"]*)"/i',
-            function ($m) {
-                $to = hs_local_path($m[1]);
-                return $to === null ? $m[0] : 'href="' . $to . $m[2] . '"';
-            },
-            $html
-        );
-    }
-
-    // Second: rewrite root-relative src to absolute HubSpot URLs (images, scripts, etc.)
+    // Root-relative src to absolute HubSpot URLs (images, scripts, etc.)
     $html = preg_replace_callback(
         '/src="(\/(?!\/)[^"]*)"/i',
         fn($m) => 'src="' . $origin . $m[1] . '"',
-        $html
-    );
-
-    // Third: rewrite root-relative href for assets (files with extensions) to absolute HubSpot URLs
-    // but leave page links (no extension or trailing slash) as local relative paths.
-    // (?!\/) excludes protocol-relative URLs (//example.com) from being treated as assets.
-    // (?:\?[^"]*)? allows an optional query string after the file extension.
-    $html = preg_replace_callback(
-        '/href="(\/(?!\/)[^"?]*\.[a-z0-9]{2,5}(?:\?[^"]*)?)"/i',
-        fn($m) => 'href="' . $origin . $m[1] . '"',
         $html
     );
 
@@ -572,6 +538,50 @@ function _hs_rewrite_urls(string $html, string $source_url): string {
     );
 
     return $html;
+}
+
+/**
+ * Where a link in HubSpot content should point, or null to leave it as it is.
+ * $url is absolute, protocol-relative or root-relative; root-relative links are on
+ * $source_host, the host the content came from.
+ *  - Our own aliases (HS_SITE_ALIASES): the local path.
+ *  - Files and HubSpot's own paths (HS_UPSTREAM_PATHS): absolute on the HubSpot host.
+ *  - Pages on the main HubSpot site: the local path, remapped onto the menu
+ *    (hs_local_path), since dynamic.php serves the HubSpot site's sections.
+ *  - Pages on the other HubSpot hosts (connect, go, membershiphub): our page if the
+ *    menu links that URL, else absolute. Our server can't serve the rest of them.
+ *  - Anything else (other sites, HS_NO_REWRITE): unchanged.
+ */
+function _hs_link_target(string $url, string $source_host): ?string {
+    if (preg_match('~^(?:https?:)?//([^/?#]+)(.*)$~i', $url, $m)) {
+        $host = strtolower($m[1]);
+        $rest = $m[2];
+        if ($rest === '' || $rest[0] !== '/') $rest = '/' . $rest;
+    } elseif (str_starts_with($url, '/')) {
+        $host = $source_host;
+        $rest = $url;
+    } else {
+        return null;
+    }
+    if (in_array($host, HS_SITE_ALIASES, true)) return $rest;
+    if (!in_array($host, HS_ALLOWED_HOSTS, true)) return null;
+
+    $abs  = 'https://' . $host . $rest;
+    $path = preg_replace('~[?#].*$~s', '', $rest);
+    $tail = substr($rest, strlen($path));
+    foreach (HS_NO_REWRITE as $skip) {
+        if ('https://' . $host . $path === $skip || str_starts_with('https://' . $host . $path, $skip . '/')) {
+            return $abs;
+        }
+    }
+    foreach (HS_UPSTREAM_PATHS as $prefix) {
+        if (str_starts_with($path, $prefix)) return $abs;
+    }
+    if (preg_match('~\.[a-z0-9]{2,5}$~i', $path)) return $abs;   // a file: PDF, image, ...
+
+    if ($host === HS_ALLOWED_HOSTS[0]) return (hs_local_path($path) ?? $path) . $tail;
+    $to = hs_path_map()['https://' . $host . (rtrim($path, '/') ?: '/')] ?? null;
+    return $to !== null ? $to . $tail : $abs;
 }
 
 /**

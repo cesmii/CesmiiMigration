@@ -232,9 +232,11 @@ Content extraction (`_hs_extract()`), in order:
    bounces top-level visitors to the old www.cesmii.org. Prefers `<main>`, falls back to
    `<body>`; also uses `<body>` when visible text remains outside `<main>` (that same page
    puts its hero in a drag-and-drop area before `<main>`).
-3. `_hs_rewrite_urls()` rewrites links: absolute HubSpot page links become local paths,
-   flat HubSpot paths are remapped onto the nav hierarchy (see "Link remapping" below), root-relative `src`
-   and asset `href`s become absolute HubSpot URLs. It also patches known upstream
+3. `_hs_rewrite_urls()` rewrites links, deciding each one in `_hs_link_target()`: main
+   HubSpot site pages become local paths, remapped onto the nav hierarchy (see "Link
+   remapping" below); files and HubSpot's own paths (`HS_UPSTREAM_PATHS`: `/hs/` CTAs,
+   `/hubfs/`) become absolute HubSpot URLs; links to `HS_SITE_ALIASES`
+   (migration.cesmii.net) become local paths. Root-relative `src` becomes absolute. It also patches known upstream
    content bugs (unrendered HubL link fields) — each is
    commented inline with why.
 
@@ -278,7 +280,11 @@ links a page on the HubSpot site, so this never needs hand-maintaining. It is us
 (e.g. `/news/tag/...`) are left alone. If two gloomap boxes link the same HubSpot page, the
 first wins. `HS_PATH_MAP` in proxy.php holds manual overrides only (they also remap sub-paths);
 the three entries there are now duplicated by the generated map and can be removed.
-Remapping applies only to content from the main HubSpot site, not membershiphub or connect.
+Menu pages on the other HubSpot hosts (connect.cesmii.org, go.cesmii.org, membershiphub)
+are keyed by full URL, so a link to one from any page goes to our menu page. Every other
+page on those hosts stays an absolute link (root-relative links on their pages included):
+our server can only serve the main HubSpot site's pages. Links to the main HubSpot site
+from those hosts' pages are rewritten like any other.
 nginx blocks direct requests for `hs-path-map.php`, like `proxy.php`.
 
 ## Head tags, sitemap.xml and analytics
