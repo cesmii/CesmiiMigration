@@ -312,6 +312,13 @@ function _hs_extract(string $html, string $source_url): string {
             }
             continue;
         }
+        // HubSpot's tracking code: our page head loads it (HUBSPOT_PORTAL_ID in
+        // lib/shell-renderer.js) on every page, so drop the page's own copy or
+        // page views would be counted twice.
+        if ($node->getAttribute('id') === 'hs-script-loader' || str_contains($src, '/hs/scriptloader/')) {
+            $node->parentNode?->removeChild($node);
+            continue;
+        }
         if (_hs_is_hubspot_script($src)) continue;             // HubSpot CDN — keep
         $host = parse_url($src, PHP_URL_HOST) ?: '';
         if (in_array($host, HS_ALLOWED_SCRIPT_HOSTS, true)) continue;  // whitelisted — keep

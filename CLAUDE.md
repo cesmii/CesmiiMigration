@@ -307,7 +307,10 @@ on every server, so staging pages point search engines at the live site.
   out. `robots.txt` (written by the build) points to it; Cloudflare adds its own lines.
 - **GA4.** Set `GA4_MEASUREMENT_ID` in `lib/shell-renderer.js` ("G-...", from GA4 Admin >
   Data streams > the cesmii.org web stream) and every page gets the gtag snippet. Empty
-  means no tag. HubSpot's own head (where its Google Ads tag lives) is not carried over.
+  means no tag. HubSpot's own head is not carried over.
+- **HubSpot tracking code.** `HUBSPOT_PORTAL_ID` in `lib/shell-renderer.js` puts HubSpot's
+  loader (`js.hs-scripts.com/<id>.js`) in every page's head, 404s included. `_hs_extract()`
+  strips the copy HubSpot puts in its own pages (`hs-script-loader`), so it loads once.
 
 ## Old-site redirects
 
