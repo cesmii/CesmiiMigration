@@ -7,6 +7,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   initDebug();
+  initDevMode();
   initNavToggle();
   initDropdowns();
   initScrollEffect();
@@ -29,18 +30,33 @@ function initDebug() {
 
   document.documentElement.classList.add('debug');
   document.querySelectorAll('a[data-hs-original]').forEach(debugLabelLink);
+  carryFlag('debug', 'true');
+}
 
-  // Carry the flag onto the next page. Runs in the capture phase, before the
-  // HubSpot link handler below, which preserves the query string when it
-  // turns a HubSpot-domain link into a local one.
+/**
+ * Dev mode: ?devMode=on makes the server fetch each page live from HubSpot instead
+ * of its 5-minute cache (HS_DEV_MODE_PARAM in proxy.php), so HubSpot edits show on
+ * reload. A corner badge says it is on. Like debug mode, it follows you around.
+ */
+function initDevMode() {
+  if (new URLSearchParams(location.search).get('devMode') !== 'on') return;
+
+  document.documentElement.classList.add('dev-mode');
+  carryFlag('devMode', 'on');
+}
+
+// Carry a query flag onto the next page: same-site links get it appended at click
+// time. Runs in the capture phase, before the HubSpot link handler below, which
+// preserves the query string when it turns a HubSpot-domain link into a local one.
+function carryFlag(name, value) {
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a[href]');
     if (!a || a.target === '_blank') return;
     try {
       var url = new URL(a.getAttribute('href'), location.href);
       if (url.origin !== location.origin && url.hostname !== '43818189.hs-sites.com') return;
-      if (url.searchParams.get('debug') === 'true') return;
-      url.searchParams.set('debug', 'true');
+      if (url.searchParams.get(name) === value) return;
+      url.searchParams.set(name, value);
       a.setAttribute('href', url.toString());
     } catch (_) {}
   }, true);

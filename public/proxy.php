@@ -49,6 +49,12 @@ const HS_CACHE_TTL           = 300;
 const HS_FETCH_TIMEOUT       = 8;   // curl timeout for a whole page fetch, in seconds
 const HS_CONNECT_TIMEOUT     = 3;   // ...of which connecting to HubSpot, in seconds
 const HS_CSS_FETCH_TIMEOUT   = 5;   // per stylesheet: a page pulls 5-15 of them in turn
+// ?devMode=on fetches this page live from HubSpot, skipping (and refreshing) the
+// cache, so whoever is editing in HubSpot sees changes on the next reload. Anyone
+// can use it: it costs a HubSpot fetch per request, like HS_CACHE_TTL = 0 did.
+// app.js carries it onto the next page when you click a link.
+const HS_DEV_MODE_PARAM = 'devMode';
+const HS_DEV_MODE_VALUE = 'on';
 // Query parameters that only carry tracking and never change the page. dynamic.php
 // drops them before fetching, so "?utm_source=newsletter" shares the cached copy
 // instead of costing a HubSpot fetch per variant.
@@ -73,8 +79,9 @@ function hs_fetch(string $url): string {
     }
 
     $cache_file = sys_get_temp_dir() . '/cesmii_' . md5($url) . '.html';
+    $dev_mode   = ($_GET[HS_DEV_MODE_PARAM] ?? '') === HS_DEV_MODE_VALUE;
 
-    if (_hs_cache_fresh($cache_file)) {
+    if (!$dev_mode && _hs_cache_fresh($cache_file)) {
         $cached = file_get_contents($cache_file);
         if ($cached !== false && $cached !== '') { _hs_status(200); return $cached; }
     }
@@ -83,7 +90,7 @@ function hs_fetch(string $url): string {
     // until it lands, so a popular page expiring doesn't send a burst to HubSpot.
     // The lock is released when $lock goes out of scope at return.
     $lock = null;
-    if (HS_CACHE_TTL > 0 && is_file($cache_file)) {
+    if (!$dev_mode && HS_CACHE_TTL > 0 && is_file($cache_file)) {
         $lock = @fopen($cache_file . '.lock', 'c');
         if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
             $stale = file_get_contents($cache_file);

@@ -555,6 +555,24 @@ html, body {
   text-underline-offset: 3px;
 }
 
+/* === Dev mode (?devMode=on, see initDevMode in app.js) ===
+   Pages come live from HubSpot, not the cache. The badge says so. */
+
+.dev-mode body::after {
+  content: "Dev mode: live from HubSpot";
+  position: fixed;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 10000;
+  background: #e53935;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
 /* === Footer ===
    Sitemap layout (Jillian, Nov 20): logo, tagline and contact on the left, one link
    column per menu section, then a bottom strip with the copyright and social icons.

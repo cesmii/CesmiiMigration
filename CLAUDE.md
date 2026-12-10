@@ -72,7 +72,7 @@ Impact) are not links and are not red; that is by design.
 | Page says "Content temporarily unavailable" | HubSpot did not respond and nothing was cached | Retry; if persistent, a developer checks the server |
 | Page says "Disallowed URL" | URL host is not in `HS_ALLOWED_HOSTS` in proxy.php | Use a HubSpot URL, or a developer adds the host |
 | Lorem ipsum, "Facebook case study", empty links | HubSpot template placeholders never filled in | Fix the page in HubSpot |
-| Her HubSpot edit does not show | Caching: our 5-minute page cache, then Cloudflare's | Wait 5 minutes plus Cloudflare's cache time, or redeploy and purge Cloudflare |
+| Her HubSpot edit does not show | Caching: our 5-minute page cache, then Cloudflare's | Add `?devMode=on` to the address and reload (a red "Dev mode" badge appears; it stays on as she clicks around). Otherwise wait 5 minutes plus Cloudflare's cache time |
 | Search does nothing on her Mac | The `/_hcms/` proxy exists only in nginx | Expected locally; works on staging |
 | "Port 8080 is already in use" | The test server is already running in another window | Close that window, double-click again |
 | macOS refuses to open the script | Gatekeeper on a downloaded file | Right-click the file, choose Open |
@@ -293,6 +293,16 @@ build output: after editing, run `node tools/check-redirects.js`, then `nginx -t
 reload on the server. The local test server (`npm run dev`) does not apply them.
 Never add a broad pattern like `^/events/`: the new site uses `/events/<id>`,
 `/news/<post>` and `/project/<id>` too.
+
+## Dev mode
+
+`?devMode=on` (`HS_DEV_MODE_PARAM` in proxy.php) makes `hs_fetch()` skip the page cache
+and fetch live from HubSpot, writing the result back to the cache, so editors see their
+HubSpot changes on reload and everyone else gets them right away. dynamic.php keeps the flag
+off the HubSpot URL. `initDevMode()` in app.js shows a corner badge and carries the flag
+onto same-site links, like debug mode. Cloudflare must bypass its cache when the query
+string contains `devMode`, or it will serve its own cached copy. The flag is public, so each
+dev-mode request costs a HubSpot fetch; a Cloudflare rate-limit rule on it is cheap insurance.
 
 ## Debug mode
 
