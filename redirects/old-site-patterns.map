@@ -1,0 +1,62 @@
+# Old cesmii.org (WordPress) address shapes -> new address. Regex 301 redirects.
+#
+# Source: marketing's launch handoff of Dec 9, 2026 ("3-pattern-rules.txt").
+# Covers ~590 old listing, calendar, category, tag, venue and organizer addresses.
+#
+# nginx checks these only when old-site-exact.map has no exact match, then tries
+# them top to bottom and stops at the first match: keep specific rules above the
+# general ones (e.g. the tag rules above "^/tag/").
+#
+# CAREFUL: this site also uses /events/<id>, /news/<post> and /project/<id>. Every
+# rule below matches only old WordPress shapes (calendar views, dates, list pages).
+# Never add a broad rule like "^/events/" or every new event page would redirect.
+# tools/check-redirects.js tests these against the site's real pages.
+
+# --- News listings, categories, tags, authors ---------------------------------
+"~^/page/[0-9]+/?$"                                         /news;
+"~^/category/projects/?$"                                   /impact/project-library;
+# Old tag/category listings that have a matching News tag page.
+"~^/tag/(smec|smart-manufacturing-executive-council)(/.*)?$" /news/tag/smec;
+"~^/category/news/governance-board(/.*)?$"                  /news/tag/board-of-directors;
+"~^/category/(news/)?member(/.*)?$"                         /news/tag/member;
+"~^/category/(news/)?press-release(/.*)?$"                  /news/tag/press-release;
+"~^/category/(news/)?newsletter(/.*)?$"                     /news/tag/newsletter;
+"~^/category/(news/)?webinar(/.*)?$"                        /news/tag/webinar;
+"~^/category/(news/)?thought-leadership(/.*)?$"             /news/tag/thought-leadership;
+"~^/category/(news/)?article(/.*)?$"                        /news/tag/article;
+"~^/tag/department-of-energy(/.*)?$"                        /news/tag/department-of-energy;
+"~^/tag/smart-manufacturing-mindset(/.*)?$"                 /news/tag/smart-manufacturing-mindset;
+"~^/category/"                                              /news;
+"~^/tag/"                                                   /news;
+"~^/author/"                                                /news;
+"~^/news-and-events/(cesmii-events|upcoming-events|events-calendar)(/.*)?$" /events;
+"~^/news-and-events/page/"                                  /news;
+"~^/news-and-events/?$"                                     /news;
+"~^/smart-manufacturing-mindset/page/"                      /news/tag/smart-manufacturing-mindset;
+
+# --- Project Library ----------------------------------------------------------
+"~^/project_category/"                                      /impact/project-library;
+"~^/project_tag/"                                           /impact/project-library;
+"~^/project/page/[0-9]+/?$"                                 /impact/project-library;
+"~^/projects/?$"                                            /impact/project-library;
+"~^/ecosystem/page/"                                        /membership/members;
+
+# --- Old events calendar (The Events Calendar plugin) -------------------------
+"~^/events/(list|category|month|week|day|today|summary|photo|map|page)(/.*)?$" /events;
+"~^/events/[0-9]{4}-[0-9]{2}(-[0-9]{2})?/?$"                /events;
+"~^/events/[0-9]{4}/[0-9]{2}/"                              /events;
+"~^/events-archive(/.*)?$"                                  /events;
+"~^/events-calendar/?$"                                     /events;
+"~^/ecwd_calendar/"                                         /events;
+"~^/venue(/.*)?$"                                           /events;
+"~^/organizer/"                                             /events;
+"~^/series/"                                                /events;
+"~^/event/smart-manufacturing-acceleration-roadmap-"        /event-series/sm-roadmap-professional-certification;
+"~^/event/manufacturing-information-modeling-"              /event-series/information-modeling-namespace-foundations-course;
+# Last event rule: any old single event not in the exact list (which already sends
+# ~260 of them to the matching new event page).
+"~^/event/"                                                 /events;
+
+# --- Membership and certified professionals ----------------------------------
+"~^/membership/cesmii-members/."                            /membership/members;
+"~^/certification-pros/"                                    /our-focus/certified-roadmap-professionals;

@@ -131,6 +131,8 @@ prefix, add its parent there too. The trail carries schema.org `BreadcrumbList` 
 | `deploy.sh` | Cron-driven deploy script — git pull + conditional rebuild |
 | `tools/gloomap-viewer.html` | Site map viewer; the build copies it to `out/sitemap/` and `gloomap.xml` to `out/` |
 | `tools/router.php` | Router for PHP's built-in server so `npm run dev` behaves like nginx |
+| `redirects/` | Old WordPress cesmii.org addresses → new pages, as nginx map files. See "Old-site redirects" |
+| `tools/check-redirects.js` | Tests the redirects: none hides a real page or chains; `--base <url>` tests a live server |
 | `start-test-server.command` | Double-click script for non-technical Mac users: installs deps, builds, serves |
 
 ---
@@ -272,6 +274,19 @@ first wins. `HS_PATH_MAP` in proxy.php holds manual overrides only (they also re
 the three entries there are now duplicated by the generated map and can be removed.
 Remapping applies only to content from the main HubSpot site, not membershiphub or connect.
 nginx blocks direct requests for `hs-path-map.php`, like `proxy.php`.
+
+## Old-site redirects
+
+`redirects/old-site-exact.map` (~900 one-to-one, both slash forms) and
+`redirects/old-site-patterns.map` (regex, for old listing/calendar/tag shapes) come from
+marketing's Dec 9 launch handoff, built from 24 months of GA4 traffic. nginx loads both
+into one `map` (see `nginx-example.config`): exact keys first and case-insensitive, then
+the regexes in file order. Redirects run before any location block and send paths to
+`https://www.cesmii.org` (the canonical host) in one hop. They are nginx config, not
+build output: after editing, run `node tools/check-redirects.js`, then `nginx -t` and
+reload on the server. The local test server (`npm run dev`) does not apply them.
+Never add a broad pattern like `^/events/`: the new site uses `/events/<id>`,
+`/news/<post>` and `/project/<id>` too.
 
 ## Debug mode
 

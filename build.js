@@ -166,7 +166,13 @@ async function build() {
   console.log(`\nDone in ${Date.now() - start}ms → out/`);
 }
 
-build().catch((err) => {
-  console.error('\nBuild failed:', err.message);
-  process.exit(1);
-});
+// Build only when run directly (node build.js); tools/check-redirects.js requires
+// this file for DYNAMIC_SECTIONS without building.
+if (require.main === module) {
+  build().catch((err) => {
+    console.error('\nBuild failed:', err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { DYNAMIC_SECTIONS };
