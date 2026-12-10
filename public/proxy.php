@@ -736,7 +736,11 @@ function hs_sitemap_xml(string $origin, array $paths, array $prefixes): string {
         $lastmod = preg_match('~<lastmod>([^<]+)</lastmod>~', $block, $lm) ? $lm[1] : '';
         $local   = hs_local_path($path);
         if ($local !== null) {
-            if (isset($urls[$local])) $urls[$local] = $lastmod;
+            // A menu page, or a page in a section that lives elsewhere in our menu
+            // (HubSpot /members/x is our /membership/members/x).
+            $in_section = false;
+            foreach ($prefixes as $prefix) $in_section = $in_section || str_starts_with($local, $prefix . '/');
+            if (isset($urls[$local]) || $in_section) $urls[$local] = $lastmod;
             continue;
         }
         foreach ($prefixes as $prefix) {

@@ -36,6 +36,8 @@ const DYNAMIC_SECTIONS = [
   { prefix: '/events', hsBase: 'https://43818189.hs-sites.com/events' },
   { prefix: '/event-series', hsBase: 'https://43818189.hs-sites.com/event-series' },
   { prefix: '/hs-search-results', hsBase: 'https://43818189.hs-sites.com/hs-search-results', sitemap: false },
+  // Member profiles: /members/<company> on HubSpot, under the Members page in our menu.
+  { prefix: '/membership/members', hsBase: 'https://43818189.hs-sites.com/members' },
   { prefix: '/sm-interoperability-platform', hsBase: 'https://43818189.hs-sites.com/sm-interoperability-platform' },
 ];
 

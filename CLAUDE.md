@@ -111,7 +111,8 @@ pages shouldn't add their own "← back" links. Gloomap pages use their place in
 (nav labels with no URL show as plain text). Dynamic pages sit under the nav page given
 in `DYNAMIC_PARENTS` in `lib/shell-renderer.js`, with the HubSpot page title last; a
 dynamic section missing from it gets "Home › title". When adding a `DYNAMIC_SECTIONS`
-prefix, add its parent there too. The trail carries schema.org `BreadcrumbList` microdata.
+prefix, add its parent there too. A section's `hsBase` can differ from its prefix:
+`/membership/members/<company>` serves HubSpot's `/members/<company>` profiles. The trail carries schema.org `BreadcrumbList` microdata.
 
 ---
 
@@ -164,7 +165,8 @@ prefix, add its parent there too. The trail carries schema.org `BreadcrumbList` 
 - **Node.js** for the build (only needed at build time, not at runtime)
 - The full repo is checked out on the server (not just `out/`). Staging uses
   `/home/cesmii/apps/CesmiiMigration`; the example nginx config assumes `/var/www/cesmii`.
-- nginx serves `out/` as the document root — see `nginx-example.config`
+- nginx serves `out/` as the document root — see `nginx-example.config`. Page addresses have
+  no trailing slash: its `location /` 301s `/x/` to `/x` and serves `x/index.php` directly.
 - The nginx and PHP-FPM user (`www-data`) must be able to traverse every directory on
   the path to `out/`. Home directories are 750 by default: `chmod o+x` each level, or
   the log shows `stat() ... Permission denied` and pages return "File not found".
