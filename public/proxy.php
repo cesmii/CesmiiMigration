@@ -42,10 +42,21 @@ const HS_PATH_MAP = [
     '/members'            => '/membership/members',
 ];
 // How long a fetched HubSpot page is reused before fetching again, in seconds.
-// 0 = no caching: every request fetches live from HubSpot (slower, always current).
-// Any build also invalidates whatever is cached. Ramp up after launch, e.g. 900.
-const HS_CACHE_TTL     = 0;
-const HS_FETCH_TIMEOUT = 10;    // curl timeout in seconds
+// This cache only saves HubSpot round trips: Cloudflare caches pages at the edge, so
+// a HubSpot edit can take this long plus Cloudflare's TTL to show. Any build
+// invalidates the cache. 0 = fetch live on every request.
+const HS_CACHE_TTL           = 300;
+const HS_FETCH_TIMEOUT       = 8;   // curl timeout for a whole page fetch, in seconds
+const HS_CONNECT_TIMEOUT     = 3;   // ...of which connecting to HubSpot, in seconds
+const HS_CSS_FETCH_TIMEOUT   = 5;   // per stylesheet: a page pulls 5-15 of them in turn
+// Query parameters that only carry tracking and never change the page. dynamic.php
+// drops them before fetching, so "?utm_source=newsletter" shares the cached copy
+// instead of costing a HubSpot fetch per variant.
+const HS_IGNORED_QUERY_PARAMS = [
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id',
+    'gclid', 'fbclid', 'msclkid', 'li_fat_id', 'mc_cid', 'mc_eid',
+    '_hsenc', '_hsmi', '__hstc', '__hssc', '__hsfp', 'hsCtaTracking',
+];
 
 /**
  * Fetch a HubSpot page and return a clean HTML fragment.
@@ -68,6 +79,18 @@ function hs_fetch(string $url): string {
         if ($cached !== false && $cached !== '') { _hs_status(200); return $cached; }
     }
 
+    // Expired but present: one request refetches, the rest keep serving the old copy
+    // until it lands, so a popular page expiring doesn't send a burst to HubSpot.
+    // The lock is released when $lock goes out of scope at return.
+    $lock = null;
+    if (HS_CACHE_TTL > 0 && is_file($cache_file)) {
+        $lock = @fopen($cache_file . '.lock', 'c');
+        if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) {
+            $stale = file_get_contents($cache_file);
+            if ($stale !== false && $stale !== '') { _hs_status(200); return $stale; }
+        }
+    }
+
     $html = _hs_curl($url, $status);
 
     if ($html === null) {
@@ -83,8 +106,14 @@ function hs_fetch(string $url): string {
 
     _hs_status(200);
     $fragment = _hs_extract($html, $url);
-    @file_put_contents($cache_file, $fragment);
+    _hs_write_atomic($cache_file, $fragment);
     return $fragment;
+}
+
+/** Write via a temp file and rename, so a concurrent reader never sees half a page. */
+function _hs_write_atomic(string $file, string $data): void {
+    $tmp = $file . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, $data) !== false && !@rename($tmp, $file)) @unlink($tmp);
 }
 
 /**
@@ -134,18 +163,19 @@ function _hs_fetch_css(string $url): ?string {
         $css = file_get_contents($file);
         if ($css !== false) return $css;
     }
-    $css = _hs_curl($url);
-    if ($css !== null) @file_put_contents($file, $css);
+    $css = _hs_curl($url, $status, HS_CSS_FETCH_TIMEOUT);
+    if ($css !== null) _hs_write_atomic($file, $css);
     return $css;
 }
 
-function _hs_curl(string $url, ?int &$status = null): ?string {
+function _hs_curl(string $url, ?int &$status = null, int $timeout = HS_FETCH_TIMEOUT): ?string {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS      => 5,
-        CURLOPT_TIMEOUT        => HS_FETCH_TIMEOUT,
+        CURLOPT_CONNECTTIMEOUT => HS_CONNECT_TIMEOUT,
+        CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_USERAGENT      => 'Mozilla/5.0 (compatible; CESMII-Proxy/1.0)',
         CURLOPT_ENCODING       => '',       // accept gzip/deflate
         CURLOPT_SSL_VERIFYPEER => true,

@@ -72,7 +72,7 @@ Impact) are not links and are not red; that is by design.
 | Page says "Content temporarily unavailable" | HubSpot did not respond and nothing was cached | Retry; if persistent, a developer checks the server |
 | Page says "Disallowed URL" | URL host is not in `HS_ALLOWED_HOSTS` in proxy.php | Use a HubSpot URL, or a developer adds the host |
 | Lorem ipsum, "Facebook case study", empty links | HubSpot template placeholders never filled in | Fix the page in HubSpot |
-| Her HubSpot edit does not show | Caching (currently off, see below), or the browser | Reload; if caching is on, wait the TTL or redeploy |
+| Her HubSpot edit does not show | Caching: our 5-minute page cache, then Cloudflare's | Wait 5 minutes plus Cloudflare's cache time, or redeploy and purge Cloudflare |
 | Search does nothing on her Mac | The `/_hcms/` proxy exists only in nginx | Expected locally; works on staging |
 | "Port 8080 is already in use" | The test server is already running in another window | Close that window, double-click again |
 | macOS refuses to open the script | Gatekeeper on a downloaded file | Right-click the file, choose Open |
@@ -200,9 +200,15 @@ echo hs_fetch('https://43818189.hs-sites.com/page-slug');
 ```
 
 `hs_fetch()` caches results in the system temp dir as `cesmii_<md5>.html` for
-`HS_CACHE_TTL` seconds, the flag at the top of proxy.php. It is currently `0`, meaning no
-caching: every request fetches live so content editors always see their latest HubSpot
-changes. Raise it (e.g. 900) once the site is stable.
+`HS_CACHE_TTL` seconds (300), the flag at the top of proxy.php. Its only job is to cut
+HubSpot round trips: Cloudflare caches pages at the edge in front of the server, so an
+editor's change can take this TTL plus Cloudflare's to show. When an entry expires, one
+request refetches (non-blocking `flock` on `<cache>.lock`) while concurrent requests keep
+getting the old copy, so a popular page expiring doesn't burst HubSpot. Cache files are
+written via temp file + rename. dynamic.php leaves `HS_IGNORED_QUERY_PARAMS` (utm_*,
+gclid, HubSpot tracking) out of the HubSpot URL and cache key, but keeps them on its own
+redirects so analytics still sees them. Fetch timeouts: `HS_CONNECT_TIMEOUT` 3s,
+`HS_FETCH_TIMEOUT` 8s per page, `HS_CSS_FETCH_TIMEOUT` 5s per stylesheet.
 Stylesheets are cached separately (`cesmii_css_<md5>.css`, one day, `_hs_fetch_css()`)
 whatever `HS_CACHE_TTL` is: HubSpot versions their URLs, so this can't show stale
 styling, and fetching 5-15 of them per request was most of the page time (~1-2.5s → ~0.25s).
@@ -306,12 +312,11 @@ debug-only behaviour under the same class/function.
 
 ## Things to watch for
 
-- **HubSpot page caching is disabled.** `HS_CACHE_TTL` in `public/proxy.php` is `0`, so
-  every request fetches from HubSpot. This is deliberate during the migration so content
-  editors see changes immediately. It costs roughly half a second per page and hits
-  HubSpot on every visit. Before launch, or if HubSpot rate-limits us, set it to a value
-  in seconds (900 is a sensible start). Remember that once it is on, a HubSpot edit can
-  take up to that long to appear, and a deploy always clears the cache.
+- **Two cache layers.** `HS_CACHE_TTL` (5 min, on the server) and Cloudflare (edge).
+  "Why isn't my edit showing" means checking both. nginx sends `Cache-Control: no-store`
+  on PHP responses, so the Cloudflare cache rule must override origin headers. With
+  caching off (`HS_CACHE_TTL` 0) a few requests a second exhausted the server during the
+  Dec 9 review (Cloudflare 522s), so don't turn it off on a server with real traffic.
 
 - **`add_header` inheritance in nginx:** a `location` block that defines any `add_header`
   directive does NOT inherit `add_header` from the outer server block. Security headers
