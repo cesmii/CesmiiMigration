@@ -54,7 +54,9 @@ cesmii.org
 #https://43818189.hs-sites.com/index
 ```
 
-**Caching is currently off.** The server can remember each HubSpot page for a while instead of fetching it on every visit, which makes pages faster. That is switched off during the migration so that an edit in HubSpot shows on the site immediately. When it is switched back on, HubSpot edits can take up to the cache time to appear. The switch is `HS_CACHE_TTL` at the top of `public/proxy.php`, in seconds; `0` means off.
+**Pages are cached for 5 minutes.** The server remembers each HubSpot page for 5 minutes instead of fetching it on every visit, and Cloudflare caches pages again in front of the server. So an edit in HubSpot can take a few minutes to appear. To see your change right away, use dev mode (below). The setting is `HS_CACHE_TTL` at the top of `public/proxy.php`, in seconds.
+
+**Dev mode: see HubSpot edits immediately.** Add `?devMode=on` to any page address and reload, for example https://www.cesmii.org/about/our-story?devMode=on. The page is fetched live from HubSpot, and a red "Dev mode: live from HubSpot" badge appears in the bottom-right corner. It stays on as you click around the site. Reload after each HubSpot edit to see it. Visiting a page in dev mode also refreshes the cached copy, so other visitors get your change right away too. To turn it off, remove `?devMode=on` from the address. It works on the live site, staging and the Mac test server, and can be combined with debug mode: `?devMode=on&debug=true`.
 
 **News, events, bios, and other multi-page sections** are not listed in the gloomap page by page. A short list of path prefixes in `build.js` (`/news`, `/events`, `/bio`, …) is handed to a catch-all handler that proxies whatever HubSpot has at the same path. The Impact menu items are ordinary gloomap entries that point at News tag pages, so they act as tag filters on the news blog.
 
@@ -95,7 +97,7 @@ See **`TODO.md`** for the full list.
 3. A Terminal window opens, installs anything missing (Homebrew, Node.js, PHP — this asks for your Mac password the first time), builds the site, and opens it at http://127.0.0.1:8080/.
 4. Leave that window open while testing. Press **Ctrl+C** in it, or close it, to stop.
 
-Pages pull their content live from HubSpot, so the first load of each page takes a moment. Site search is the one thing that does not work locally.
+Pages pull their content from HubSpot, so the first load of each page takes a moment. After that a page is cached for 5 minutes; add `?devMode=on` to the address to see HubSpot edits straight away (see "Dev mode" above). Site search is the one thing that does not work locally.
 
 Add `?debug=true` to any page address (for example http://127.0.0.1:8080/?debug=true) to outline the HubSpot content in dotted red, labelled with the HubSpot address it was fetched from, so it is clear what comes from HubSpot and what is the site framework. Links the framework has rewritten get a dotted red underline; hover one to see where it originally pointed. It follows you as you click around the site. To turn it off, remove `?debug=true` from the address. This works on the live site too.
 
