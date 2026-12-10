@@ -17,24 +17,25 @@ const path = require('path');
 const { loadNavFromGloomap } = require('./lib/gloomap-parser');
 const {
   renderShell,
-  renderProxyContent,
   renderNotFound,
   renderPlaceholder,
   renderDynamicHandler,
+  SITE_ORIGIN,
 } = require('./lib/shell-renderer');
 
 // Database-driven sections with no individual gloomap entries.
-// Each entry maps a local path prefix to its HubSpot base URL.
+// Each entry maps a local path prefix to its HubSpot base URL. sitemap: false keeps
+// a section's pages out of /sitemap.xml.
 // nginx routes unmatched paths to out/dynamic.php, which handles these.
 const DYNAMIC_SECTIONS = [
   { prefix: '/bio', hsBase: 'https://43818189.hs-sites.com/bio' },
   { prefix: '/news', hsBase: 'https://43818189.hs-sites.com/news' },
   { prefix: '/videos', hsBase: 'https://43818189.hs-sites.com/videos' },
-  { prefix: '/projects', hsBase: 'https://43818189.hs-sites.com/projects' },
+  { prefix: '/projects', hsBase: 'https://43818189.hs-sites.com/projects', sitemap: false },  // old listing; nginx redirects it
   { prefix: '/project', hsBase: 'https://43818189.hs-sites.com/project' },
   { prefix: '/events', hsBase: 'https://43818189.hs-sites.com/events' },
   { prefix: '/event-series', hsBase: 'https://43818189.hs-sites.com/event-series' },
-  { prefix: '/hs-search-results', hsBase: 'https://43818189.hs-sites.com/hs-search-results' },
+  { prefix: '/hs-search-results', hsBase: 'https://43818189.hs-sites.com/hs-search-results', sitemap: false },
   { prefix: '/sm-interoperability-platform', hsBase: 'https://43818189.hs-sites.com/sm-interoperability-platform' },
 ];
 
@@ -62,7 +63,7 @@ function generatePages(items, allNavItems) {
           navItems: allNavItems,
           title: item.label,
           currentPath: item.localPath,
-          contentHtml: renderProxyContent(item.url),
+          proxyUrl: item.url,
         })
       );
     }
@@ -135,8 +136,11 @@ async function build() {
     navItems,
     title: '',
     currentPath: '/',
-    contentHtml: homepageUrl ? renderProxyContent(homepageUrl) : renderPlaceholder('Homepage'),
+    ...(homepageUrl ? { proxyUrl: homepageUrl } : { contentHtml: renderPlaceholder('Homepage') }),
   }));
+
+  // robots.txt: points crawlers at /sitemap.xml (Cloudflare adds its own lines).
+  write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`);
 
   // Site map viewer (out/sitemap/) and the gloomap it reads (out/gloomap.xml)
   fs.mkdirSync(path.join(OUT_DIR, 'sitemap'), { recursive: true });

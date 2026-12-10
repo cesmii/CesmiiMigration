@@ -56,6 +56,8 @@ cesmii.org
 
 **Pages are cached for 5 minutes.** The server remembers each HubSpot page for 5 minutes instead of fetching it on every visit, and Cloudflare caches pages again in front of the server. So an edit in HubSpot can take a few minutes to appear. To see your change right away, use dev mode (below). The setting is `HS_CACHE_TTL` at the top of `public/proxy.php`, in seconds.
 
+**Page descriptions and share images come from HubSpot.** The description, social sharing title and image set in each HubSpot page's settings (or a blog post's settings) are used by search engines and by link previews on LinkedIn, Slack and email. A page without them gets a plain preview, so fill them in in HubSpot.
+
 **Dev mode: see HubSpot edits immediately.** Add `?devMode=on` to any page address and reload, for example https://www.cesmii.org/about/our-story?devMode=on. The page is fetched live from HubSpot, and a red "Dev mode: live from HubSpot" badge appears in the bottom-right corner. It stays on as you click around the site. Reload after each HubSpot edit to see it. Visiting a page in dev mode also refreshes the cached copy, so other visitors get your change right away too. To turn it off, remove `?devMode=on` from the address. It works on the live site, staging and the Mac test server, and can be combined with debug mode: `?devMode=on&debug=true`.
 
 **News, events, bios, and other multi-page sections** are not listed in the gloomap page by page. A short list of path prefixes in `build.js` (`/news`, `/events`, `/bio`, …) is handed to a catch-all handler that proxies whatever HubSpot has at the same path. The Impact menu items are ordinary gloomap entries that point at News tag pages, so they act as tag filters on the news blog.

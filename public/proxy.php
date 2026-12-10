@@ -64,6 +64,17 @@ const HS_IGNORED_QUERY_PARAMS = [
     '_hsenc', '_hsmi', '__hstc', '__hssc', '__hsfp', 'hsCtaTracking',
 ];
 
+// Head tags copied from the HubSpot page into ours, so search results and link
+// previews (LinkedIn, Slack, email) show the description and share image set in
+// HubSpot. Exact names, or prefixes ending in ':'. og:url and the canonical link
+// are not copied: hs_head_tags() writes them for our own address.
+const HS_HEAD_META      = ['description', 'og:', 'twitter:'];
+const HS_HEAD_META_SKIP = ['og:url', 'twitter:domain'];
+// HubSpot's sitemap, the source for /sitemap.xml (hs_sitemap_xml). Search engines
+// read it a few times a day, so an hour's cache is plenty.
+const HS_SITEMAP_URL = 'https://43818189.hs-sites.com/sitemap.xml';
+const HS_SITEMAP_TTL = 3600;
+
 /**
  * Fetch a HubSpot page and return a clean HTML fragment.
  * Caches results on disk; serves stale cache if upstream is unreachable.
@@ -211,6 +222,9 @@ function _hs_extract(string $html, string $source_url): string {
     $dom = new DOMDocument();
     @$dom->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($dom);
+
+    // Cache the head meta tags too (read back by hs_head_tags).
+    _hs_write_atomic(_hs_meta_file($source_url), json_encode(_hs_extract_meta($xpath)));
     $parts  = parse_url($source_url);
     $origin = $parts['scheme'] . '://' . $parts['host'];
 
@@ -640,4 +654,93 @@ function hs_fetch_title(string $url): string {
     hs_fetch($url);
     $t = is_file($title_file) ? file_get_contents($title_file) : '';
     return ($t !== false) ? $t : '';
+}
+
+function _hs_meta_file(string $url): string {
+    return sys_get_temp_dir() . '/cesmii_' . md5($url) . '_meta.json';
+}
+
+/** [[attribute, name, content], ...] for the HubSpot head tags in HS_HEAD_META. */
+function _hs_extract_meta(DOMXPath $xpath): array {
+    $tags = [];
+    foreach ($xpath->query('//head/meta[@name or @property]') as $node) {
+        $attr    = $node->hasAttribute('property') ? 'property' : 'name';
+        $name    = $node->getAttribute($attr);
+        $content = trim($node->getAttribute('content'));
+        if ($content === '' || in_array($name, HS_HEAD_META_SKIP, true)) continue;
+        foreach (HS_HEAD_META as $want) {
+            if ($name === $want || (str_ends_with($want, ':') && str_starts_with($name, $want))) {
+                $tags[] = [$attr, $name, $content];
+                break;
+            }
+        }
+    }
+    return $tags;
+}
+
+/**
+ * <head> tags for a proxied page: HubSpot's description and share tags (saved by the
+ * last fetch of $url, so call after hs_fetch), plus a canonical link and og:url for
+ * $canonical, our own address for the page.
+ */
+function hs_head_tags(string $url, string $canonical): string {
+    $e    = fn($s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+    $json = @file_get_contents(_hs_meta_file($url));
+    $out  = '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
+          . '  <meta property="og:url" content="' . $e($canonical) . '">';
+    foreach (($json ? json_decode($json, true) : null) ?: [] as [$attr, $name, $content]) {
+        $out .= "\n" . '  <meta ' . $attr . '="' . $e($name) . '" content="' . $e($content) . '">';
+    }
+    return $out . "\n";   // PHP swallows the newline after the closing tag that echoes this
+}
+
+/**
+ * /sitemap.xml for this site, served by dynamic.php.
+ *
+ * $origin:   our canonical origin (https://www.cesmii.org), for absolute URLs.
+ * $paths:    local paths that are always listed (menu pages and their link targets).
+ * $prefixes: dynamic sections (/news, /events, ...): every page HubSpot's sitemap
+ *            lists under one of them is listed at the same path here. The bare
+ *            prefix itself is listed only if it is in $paths.
+ * HubSpot pages that sit elsewhere in our menu (hs_local_path) give their lastmod to
+ * the menu page. Anything else in HubSpot's sitemap (drafts, mockups, pages not in
+ * the menu) is left out. If HubSpot can't be reached, the menu pages are still listed.
+ */
+function hs_sitemap_xml(string $origin, array $paths, array $prefixes): string {
+    $file = sys_get_temp_dir() . '/cesmii_sitemap.xml';
+    $xml  = null;
+    if (is_file($file) && time() - filemtime($file) < HS_SITEMAP_TTL && filemtime($file) >= filemtime(__FILE__)) {
+        $xml = file_get_contents($file) ?: null;
+    }
+    if ($xml === null) {
+        $xml = _hs_curl(HS_SITEMAP_URL);
+        if ($xml !== null) _hs_write_atomic($file, $xml);
+        elseif (is_file($file)) $xml = file_get_contents($file) ?: null;  // stale beats nothing
+    }
+
+    $urls = array_fill_keys($paths, '');   // local path => lastmod ('' = unknown)
+    preg_match_all('~<url>(.*?)</url>~s', $xml ?? '', $blocks);
+    foreach ($blocks[1] as $block) {
+        if (!preg_match('~<loc>([^<]+)</loc>~', $block, $m)) continue;
+        $path    = rtrim(parse_url(html_entity_decode($m[1]), PHP_URL_PATH) ?? '', '/') ?: '/';
+        $lastmod = preg_match('~<lastmod>([^<]+)</lastmod>~', $block, $lm) ? $lm[1] : '';
+        $local   = hs_local_path($path);
+        if ($local !== null) {
+            if (isset($urls[$local])) $urls[$local] = $lastmod;
+            continue;
+        }
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($path, $prefix . '/')) { $urls[$path] = $lastmod; break; }
+            if ($path === $prefix && isset($urls[$path])) { $urls[$path] = $lastmod; break; }
+        }
+    }
+
+    $e   = fn($s) => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+         . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+    foreach ($urls as $path => $lastmod) {
+        $out .= '  <url><loc>' . $e($origin . $path) . '</loc>'
+              . ($lastmod !== '' ? '<lastmod>' . $e($lastmod) . '</lastmod>' : '') . "</url>\n";
+    }
+    return $out . "</urlset>\n";
 }

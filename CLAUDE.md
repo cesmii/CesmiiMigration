@@ -144,7 +144,7 @@ prefix, add its parent there too. The trail carries schema.org `BreadcrumbList` 
 - Linked entries → `out/{path}/index.php`
 - Entries without URLs → nothing written, but the entry still appears in the nav.
 - Homepage → `out/index.php` from the root box's URL (or a placeholder `index.html` if unset).
-- `out/404.html`, `out/dynamic.php`, `out/hs-path-map.php`, `out/sitemap/index.html`, and `out/gloomap.xml` are always written.
+- `out/404.html`, `out/dynamic.php`, `out/hs-path-map.php`, `out/robots.txt`, `out/sitemap/index.html`, and `out/gloomap.xml` are always written.
 - The header, nav, and footer markup lives in one place: `renderPage()` in
   `lib/shell-renderer.js`. Both the build-time shell and `dynamic.php` use it.
 - CSS and JS URLs carry a `?v=<build timestamp>` so browsers refetch after a deploy.
@@ -280,6 +280,26 @@ first wins. `HS_PATH_MAP` in proxy.php holds manual overrides only (they also re
 the three entries there are now duplicated by the generated map and can be removed.
 Remapping applies only to content from the main HubSpot site, not membershiphub or connect.
 nginx blocks direct requests for `hs-path-map.php`, like `proxy.php`.
+
+## Head tags, sitemap.xml and analytics
+
+`SITE_ORIGIN` in `lib/shell-renderer.js` (`https://www.cesmii.org`) is the canonical origin
+on every server, so staging pages point search engines at the live site.
+
+- **Head tags.** `_hs_extract()` saves the HubSpot page's meta description, `og:*` and
+  `twitter:*` tags (`HS_HEAD_META` in proxy.php) to a `_meta.json` sidecar; `hs_head_tags()`
+  writes them into our `<head>` with a canonical link and `og:url` for our own address.
+  Gloomap pages therefore call `hs_fetch()` at the top of the generated file (before
+  `<head>`) into `$hs_content`. Missing descriptions or share images are fixed per page in
+  HubSpot's page settings.
+- **`/sitemap.xml`** is served by dynamic.php via `hs_sitemap_xml()`: every menu page and
+  `NAV_LINK_OVERRIDES` target, plus every page HubSpot's own sitemap lists under a
+  `DYNAMIC_SECTIONS` prefix (sections with `sitemap: false` are skipped), with HubSpot's
+  lastmod. HubSpot's sitemap is cached an hour. Drafts and pages not in the menu are left
+  out. `robots.txt` (written by the build) points to it; Cloudflare adds its own lines.
+- **GA4.** Set `GA4_MEASUREMENT_ID` in `lib/shell-renderer.js` ("G-...", from GA4 Admin >
+  Data streams > the cesmii.org web stream) and every page gets the gtag snippet. Empty
+  means no tag. HubSpot's own head (where its Google Ads tag lives) is not carried over.
 
 ## Old-site redirects
 
