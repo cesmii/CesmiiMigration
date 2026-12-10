@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-redirects.js — Tests the old-site redirects in redirects/.
+ * check-redirects.js — Tests the old-site redirects in redirects/http.conf.
  *
  *   node tools/check-redirects.js
  *       Offline checks (plus one fetch of HubSpot's sitemap.xml):
@@ -9,7 +9,7 @@
  *       - no redirect lands on another redirect (a chain or a loop).
  *
  *   node tools/check-redirects.js --base http://migration.cesmii.net
- *       Also requests every old path in old-site-exact.map from that server and
+ *       Also requests every exact old path in the map from that server and
  *       checks it answers 301 with the expected Location. Run after loading the
  *       nginx config there. One request at a time: these are answered by nginx
  *       alone, but the server is small.
@@ -28,27 +28,35 @@ const { loadNavFromGloomap } = require('../lib/gloomap-parser');
 const { DYNAMIC_SECTIONS } = require('../build');
 
 const ROOT = path.join(__dirname, '..');
-const EXACT_MAP = path.join(ROOT, 'redirects', 'old-site-exact.map');
-const PATTERN_MAP = path.join(ROOT, 'redirects', 'old-site-patterns.map');
+const MAP_FILE = path.join(ROOT, 'redirects', 'http.conf');
 const HS_SITEMAP = 'https://43818189.hs-sites.com/sitemap.xml';
 
 // One map line: "key" value;  (key quoted, value quoted or bare)
 const LINE = /^"([^"]+)"\s+"?([^";\s]+)"?\s*;\s*$/;
 
+// The entries of the "map $uri $cesmii_redirect { ... }" block, in file order.
+function mapLines() {
+  const text = fs.readFileSync(MAP_FILE, 'utf8');
+  const start = text.indexOf('map $uri $cesmii_redirect {');
+  if (start < 0) throw new Error('http.conf: no "map $uri $cesmii_redirect" block');
+  const lines = [];
+  for (const raw of text.slice(start).split('\n').slice(1)) {
+    const line = raw.trim();
+    if (line === '}') return lines;
+    if (!line || line.startsWith('#') || line.startsWith('default ')) continue;
+    const m = line.match(LINE);
+    if (!m) throw new Error(`http.conf: cannot parse line: ${line}`);
+    lines.push({ key: m[1], to: m[2] });
+  }
+  throw new Error('http.conf: map block is not closed');
+}
+
 function loadMaps() {
   const exact = new Map();
   const patterns = [];
-  for (const [file, isPattern] of [[EXACT_MAP, false], [PATTERN_MAP, true]]) {
-    for (const raw of fs.readFileSync(file, 'utf8').split('\n')) {
-      const line = raw.trim();
-      if (!line || line.startsWith('#')) continue;
-      const m = line.match(LINE);
-      if (!m) throw new Error(`${path.basename(file)}: cannot parse line: ${line}`);
-      const [, key, to] = m;
-      if (key.startsWith('~')) patterns.push({ re: new RegExp(key.slice(1)), src: key, to });
-      else if (isPattern) throw new Error(`${path.basename(file)}: not a regex key: ${key}`);
-      else exact.set(key.toLowerCase(), to);
-    }
+  for (const { key, to } of mapLines()) {
+    if (key.startsWith('~')) patterns.push({ re: new RegExp(key.slice(1)), src: key, to });
+    else exact.set(key.toLowerCase(), to);
   }
   return { exact, patterns };
 }
@@ -124,9 +132,7 @@ async function main() {
 
   if (base) {
     console.log(`\nLive redirects on ${base}:`);
-    const keys = [...new Set(
-      fs.readFileSync(EXACT_MAP, 'utf8').split('\n').map((l) => l.match(LINE)).filter(Boolean).map((m) => m[1])
-    )];
+    const keys = [...new Set(mapLines().map((l) => l.key).filter((k) => !k.startsWith('~')))];
     let ok = 0;
     for (const key of keys) {
       const want = maps.exact.get(key.toLowerCase());
