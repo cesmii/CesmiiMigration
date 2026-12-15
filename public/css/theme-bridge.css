@@ -887,3 +887,18 @@ html, body {
     padding: 0 1rem;
   }
 }
+/* No blue eyebrow above page titles (Jillian, Dec 15). Section eyebrows stay. */
+body .content-proxy p:has(+ h1):not([style*="display:flex"]) {
+  display: none !important;
+}
+
+/* Hero subheads are black, not blue (Jillian, Dec 15). */
+body .content-proxy .rm-sub {
+  color: #231f20;
+}
+
+/* Homepage carousel: stop a hairline of the previous slide's image showing. */
+body .content-proxy .cfh__slide {
+  padding-left: 2px;
+  padding-right: 2px;
+}
