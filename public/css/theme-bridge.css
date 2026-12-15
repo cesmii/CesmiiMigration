@@ -892,9 +892,20 @@ body .content-proxy p:has(+ h1):not([style*="display:flex"]) {
   display: none !important;
 }
 
-/* Hero subheads are black, not blue (Jillian, Dec 15). */
-body .content-proxy .rm-sub {
+/* Hero subheads match Education: 22px semibold, black (Jillian, Dec 15).
+   Members keeps its blue link color. */
+body .content-proxy .rm .rm-sub,
+body .content-proxy .cx-hero .cx-lead {
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.1px;
   color: #231f20;
+}
+body .content-proxy h1 + p:has(> a[href="#wider-community"]) {
+  font-size: 22px !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.1px;
 }
 
 /* Homepage carousel: stop a hairline of the previous slide's image showing. */
