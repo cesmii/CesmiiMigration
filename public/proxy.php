@@ -76,6 +76,9 @@ const HS_IGNORED_QUERY_PARAMS = [
 // are not copied: hs_head_tags() writes them for our own address.
 const HS_HEAD_META      = ['description', 'og:', 'twitter:'];
 const HS_HEAD_META_SKIP = ['og:url', 'twitter:domain'];
+// Share image for pages with none set in HubSpot (no featured / social image), so
+// link previews never show a blank box. 1200x630, served from public/images/.
+const HS_DEFAULT_SHARE_IMAGE = '/images/cesmii-preview.png';
 // HubSpot's sitemap, the source for /sitemap.xml (hs_sitemap_xml). Search engines
 // read it a few times a day, so an hour's cache is plenty.
 const HS_SITEMAP_URL = 'https://43818189.hs-sites.com/sitemap.xml';
@@ -705,8 +708,25 @@ function hs_head_tags(string $url, string $canonical): string {
     $json = @file_get_contents(_hs_meta_file($url));
     $out  = '<link rel="canonical" href="' . $e($canonical) . '">' . "\n"
           . '  <meta property="og:url" content="' . $e($canonical) . '">';
+    $has = [];
     foreach (($json ? json_decode($json, true) : null) ?: [] as [$attr, $name, $content]) {
         $out .= "\n" . '  <meta ' . $attr . '="' . $e($name) . '" content="' . $e($content) . '">';
+        $has[$name] = true;
+    }
+    // No share image in HubSpot: use the site default, from whichever server is
+    // answering (staging or live) so the image always resolves.
+    if (empty($has['og:image'])) {
+        $host  = preg_replace('/[^A-Za-z0-9.\-:]/', '', $_SERVER['HTTP_HOST'] ?? '') ?: parse_url($canonical, PHP_URL_HOST);
+        $image = 'https://' . $host . HS_DEFAULT_SHARE_IMAGE;
+        $out  .= "\n" . '  <meta property="og:image" content="' . $e($image) . '">'
+               . "\n" . '  <meta property="og:image:width" content="1200">'
+               . "\n" . '  <meta property="og:image:height" content="630">';
+        if (empty($has['twitter:image'])) {
+            $out .= "\n" . '  <meta name="twitter:image" content="' . $e($image) . '">';
+        }
+    }
+    if (empty($has['twitter:card'])) {
+        $out .= "\n" . '  <meta name="twitter:card" content="summary_large_image">';
     }
     return $out . "\n";   // PHP swallows the newline after the closing tag that echoes this
 }
