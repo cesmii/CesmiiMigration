@@ -913,3 +913,102 @@ body .content-proxy .cfh__slide {
   padding-left: 2px;
   padding-right: 2px;
 }
+
+/* === HubSpot pop-ups (RFP page: "Interoperability resources", "Additional resources") ===
+   The page's own script moves each .interop-overlay to the end of <body> so it can
+   cover the screen, which takes it out of .content-proxy and away from HubSpot's
+   scoped styles. These rules style it there. The script opens a pop-up by adding
+   .is-open, and the X and the dark background close it. Any HubSpot page that uses
+   the same pop-up markup and script gets these styles too. */
+
+body > .interop-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  font: var(--cesmii-body);
+  color: var(--cesmii-ink);
+}
+
+body > .interop-overlay.is-open {
+  display: flex;
+}
+
+body > .interop-overlay .overlay-bg {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--cesmii-navy) 60%, transparent);
+  cursor: pointer;
+}
+
+body > .interop-overlay .interop-modal {
+  position: relative;
+  width: min(900px, 94vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 3rem 3.5rem;
+  background: var(--cesmii-white);
+  border-top: 6px solid var(--cesmii-cyan);
+  border-radius: var(--cesmii-radius-lg);
+}
+
+body > .interop-overlay .interop-modal h3 {
+  margin: 0 0 1.5rem;
+  padding-right: 2rem; /* keep the title clear of the X */
+  font: var(--cesmii-h2);
+  color: var(--cesmii-ink);
+}
+
+body > .interop-overlay .interop-modal ul {
+  margin: 0;
+  padding-left: 1.4rem;
+  list-style: disc;
+}
+
+body > .interop-overlay .interop-modal li {
+  margin-bottom: 1.1rem;
+  font: var(--cesmii-lead);
+  color: var(--cesmii-ink);
+}
+
+body > .interop-overlay .interop-modal li a {
+  color: var(--cesmii-blue-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  overflow-wrap: anywhere; /* long file names on narrow screens */
+}
+
+body > .interop-overlay .interop-modal li a:hover {
+  color: var(--cesmii-blue-hover);
+}
+
+body > .interop-overlay .popup-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 1.25rem;
+  font: 400 2rem/1 var(--cesmii-font);
+  color: var(--cesmii-ink-muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+body > .interop-overlay .popup-close:hover {
+  color: var(--cesmii-ink);
+}
+
+@media (max-width: 600px) {
+  body > .interop-overlay .interop-modal {
+    padding: 2.25rem 1.5rem;
+  }
+
+  body > .interop-overlay .interop-modal h3 {
+    font: var(--cesmii-h3);
+  }
+
+  body > .interop-overlay .interop-modal li {
+    font: var(--cesmii-body);
+  }
+}
